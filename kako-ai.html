@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Kako AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --neon-cyan: #00f5ff;
+  --neon-pink: #ff00ff;
+  --neon-purple: #bf00ff;
+  --neon-green: #00ff9f;
+  --bg: #020408;
+  --surface: rgba(0,245,255,0.04);
+  --surface2: rgba(0,245,255,0.07);
+  --border: rgba(0,245,255,0.15);
+  --border-hot: rgba(0,245,255,0.4);
+  --text: #d0f0ff;
+  --muted: #4a7a8a;
+  --glow-cyan: rgba(0,245,255,0.35);
+  --glow-pink: rgba(255,0,255,0.35);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'Rajdhani', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ── CANVAS BG ── */
+#bgCanvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Scan line overlay */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.07) 2px,
+    rgba(0,0,0,0.07) 4px
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ── HEADER ── */
+header {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 28px;
+  background: rgba(2,4,8,0.88);
+  backdrop-filter: blur(24px);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 0 30px rgba(0,245,255,0.08), inset 0 -1px 0 rgba(0,245,255,0.12);
+}
+
+.logo { display:flex; align-items:center; gap:12px; }
+
+.logo-icon {
+  width: 40px; height: 40px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple));
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 900; font-size: 16px; color: #000;
+  box-shadow: 0 0 20px var(--glow-cyan), 0 0 40px rgba(0,245,255,0.15);
+  animation: logoGlow 2.5s ease-in-out infinite;
+  position: relative;
+}
+
+.logo-icon::before {
+  content: '';
+  position: absolute; inset: -2px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--neon-cyan), var(--neon-pink));
+  z-index: -1;
+  animation: borderSpin 3s linear infinite;
+  opacity: 0.6;
+}
+
+@keyframes logoGlow {
+  0%,100% { box-shadow: 0 0 20px var(--glow-cyan), 0 0 40px rgba(0,245,255,0.15); }
+  50% { box-shadow: 0 0 30px var(--glow-pink), 0 0 60px rgba(255,0,255,0.15); }
+}
+
+.logo-name {
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 700; font-size: 22px;
+  letter-spacing: 2px;
+  background: linear-gradient(90deg, var(--neon-cyan), var(--neon-pink));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  text-shadow: none;
+  filter: drop-shadow(0 0 8px rgba(0,245,255,0.5));
+}
+
+.logo-tag {
+  font-size: 9px; letter-spacing: 3px;
+  color: var(--neon-cyan); opacity: 0.6;
+  font-family: 'Orbitron', sans-serif;
+  margin-top: -4px;
+}
+
+.header-right { display:flex; align-items:center; gap:16px; }
+
+.status-badge {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 12px; color: var(--neon-green);
+  font-family: 'Orbitron', sans-serif;
+  letter-spacing: 1px; font-weight: 600;
+  text-shadow: 0 0 8px rgba(0,255,159,0.6);
+}
+
+.status-dot {
+  width: 8px; height: 8px;
+  background: var(--neon-green);
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(0,255,159,0.8);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50% { opacity:0.4; transform:scale(0.8); }
+}
+
+.new-chat-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 11px; letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.25s;
+  display: flex; align-items: center; gap: 6px;
+}
+
+.new-chat-btn:hover {
+  border-color: var(--neon-cyan);
+  color: var(--neon-cyan);
+  background: rgba(0,245,255,0.05);
+  box-shadow: 0 0 14px rgba(0,245,255,0.15);
+}
+
+/* ── CHAT AREA ── */
+.chat-container {
+  position: relative; z-index: 5;
+  flex: 1; overflow-y: auto;
+  padding: 28px 20px;
+  scroll-behavior: smooth;
+}
+
+.chat-container::-webkit-scrollbar { width: 3px; }
+.chat-container::-webkit-scrollbar-track { background: transparent; }
+.chat-container::-webkit-scrollbar-thumb { background: rgba(0,245,255,0.2); border-radius: 2px; }
+
+.messages-wrapper {
+  max-width: 780px; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 22px;
+}
+
+/* ── WELCOME ── */
+.welcome {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  min-height: 60vh; text-align: center;
+  animation: fadeUp 0.8s ease both;
+}
+
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(24px); }
+  to { opacity:1; transform:translateY(0); }
+}
+
+.welcome-orb {
+  width: 90px; height: 90px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple));
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 900; font-size: 32px; color: #000;
+  margin-bottom: 28px;
+  box-shadow:
+    0 0 30px var(--glow-cyan),
+    0 0 60px rgba(191,0,255,0.2),
+    0 0 100px rgba(0,245,255,0.1);
+  animation: orbFloat 4s ease-in-out infinite;
+  position: relative;
+}
+
+.welcome-orb::before, .welcome-orb::after {
+  content: '';
+  position: absolute;
+  border-radius: 26px;
+}
+.welcome-orb::before {
+  inset: -4px;
+  background: linear-gradient(135deg, var(--neon-cyan), var(--neon-pink), var(--neon-purple));
+  z-index: -1;
+  animation: borderSpin 3s linear infinite;
+  opacity: 0.7;
+}
+.welcome-orb::after {
+  inset: -1px;
+  background: var(--bg);
+  border-radius: 24px;
+  z-index: -1;
+}
+
+@keyframes orbFloat {
+  0%,100% { transform: translateY(0) rotate(0deg); }
+  33% { transform: translateY(-10px) rotate(1deg); }
+  66% { transform: translateY(-5px) rotate(-1deg); }
+}
+
+@keyframes borderSpin {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+
+.welcome h1 {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 34px; font-weight: 700;
+  letter-spacing: 2px;
+  background: linear-gradient(90deg, #fff 0%, var(--neon-cyan) 40%, var(--neon-pink) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 12px;
+  filter: drop-shadow(0 0 12px rgba(0,245,255,0.3));
+}
+
+.welcome p {
+  color: var(--muted); font-size: 15px;
+  max-width: 400px; line-height: 1.7;
+  margin-bottom: 40px; font-weight: 400;
+  letter-spacing: 0.5px;
+}
+
+.suggestions {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 10px; width: 100%; max-width: 520px;
+}
+
+.suggestion {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  cursor: pointer; text-align: left;
+  transition: all 0.25s;
+  color: var(--muted); font-size: 13px;
+  line-height: 1.4; letter-spacing: 0.3px;
+  position: relative; overflow: hidden;
+}
+
+.suggestion::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(0,245,255,0.04), rgba(255,0,255,0.04));
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.suggestion:hover {
+  border-color: var(--neon-cyan);
+  color: var(--text);
+  transform: translateY(-2px);
+  box-shadow: 0 0 20px rgba(0,245,255,0.12), 0 4px 20px rgba(0,0,0,0.3);
+}
+
+.suggestion:hover::before { opacity: 1; }
+
+.suggestion strong {
+  display: block; color: var(--neon-cyan);
+  font-size: 12px; margin-bottom: 4px;
+  font-weight: 600; letter-spacing: 0.5px;
+  font-family: 'Orbitron', sans-serif;
+}
+
+/* ── MESSAGES ── */
+.message {
+  display: flex; gap: 12px;
+  animation: msgIn 0.3s ease both;
+}
+
+@keyframes msgIn {
+  from { opacity:0; transform:translateY(8px); }
+  to { opacity:1; transform:translateY(0); }
+}
+
+.message.user { flex-direction: row-reverse; }
+
+.avatar {
+  width: 34px; height: 34px;
+  border-radius: 8px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700;
+  font-family: 'Orbitron', sans-serif;
+  margin-top: 2px; letter-spacing: 0;
+}
+
+.avatar.ai {
+  background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple));
+  color: #000;
+  box-shadow: 0 0 14px var(--glow-cyan);
+}
+
+.avatar.user {
+  background: rgba(255,0,255,0.1);
+  border: 1px solid rgba(255,0,255,0.3);
+  color: var(--neon-pink);
+  box-shadow: 0 0 10px rgba(255,0,255,0.15);
+}
+
+.bubble-wrap { display:flex; flex-direction:column; max-width:78%; }
+.message.user .bubble-wrap { align-items:flex-end; }
+
+.bubble {
+  padding: 13px 17px;
+  border-radius: 14px;
+  font-size: 14.5px; line-height: 1.65;
+  word-break: break-word;
+  letter-spacing: 0.2px;
+  font-weight: 400;
+}
+
+.bubble.ai {
+  background: rgba(0,245,255,0.04);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-top-left-radius: 3px;
+  box-shadow: 0 0 20px rgba(0,245,255,0.04);
+}
+
+.bubble.user {
+  background: rgba(255,0,255,0.07);
+  border: 1px solid rgba(255,0,255,0.2);
+  color: var(--text);
+  border-top-right-radius: 3px;
+  box-shadow: 0 0 20px rgba(255,0,255,0.06);
+}
+
+.timestamp {
+  font-size: 10px; color: var(--muted);
+  margin-top: 5px; padding: 0 4px;
+  opacity: 0.5; font-family: 'Orbitron', sans-serif;
+  letter-spacing: 0.5px;
+}
+
+/* ── TYPING ── */
+.typing-indicator {
+  display: flex; align-items: center; gap: 5px;
+  padding: 14px 18px;
+  background: rgba(0,245,255,0.04);
+  border: 1px solid var(--border);
+  border-radius: 14px; border-top-left-radius: 3px;
+  width: fit-content;
+}
+
+.dot {
+  width: 7px; height: 7px;
+  background: var(--neon-cyan); border-radius: 50%;
+  animation: dotBounce 1.3s ease-in-out infinite;
+  box-shadow: 0 0 6px var(--glow-cyan);
+}
+
+.dot:nth-child(2) { animation-delay:0.2s; background:var(--neon-pink); box-shadow:0 0 6px var(--glow-pink); }
+.dot:nth-child(3) { animation-delay:0.4s; background:var(--neon-purple); box-shadow:0 0 6px rgba(191,0,255,0.5); }
+
+@keyframes dotBounce {
+  0%,60%,100% { transform:translateY(0); opacity:0.4; }
+  30% { transform:translateY(-7px); opacity:1; }
+}
+
+/* ── INPUT ── */
+.input-area {
+  position: relative; z-index: 20;
+  padding: 14px 20px 18px;
+  background: rgba(2,4,8,0.92);
+  backdrop-filter: blur(24px);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -10px 40px rgba(0,245,255,0.04);
+}
+
+.input-wrapper { max-width: 780px; margin: 0 auto; position: relative; }
+
+.input-box {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 58px 14px 18px;
+  color: var(--text);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 15px; font-weight: 500;
+  resize: none; outline: none;
+  line-height: 1.5;
+  min-height: 52px; max-height: 160px;
+  transition: border-color 0.25s, box-shadow 0.25s;
+  letter-spacing: 0.3px;
+}
+
+.input-box::placeholder { color: var(--muted); }
+
+.input-box:focus {
+  border-color: rgba(0,245,255,0.4);
+  box-shadow: 0 0 0 3px rgba(0,245,255,0.06), 0 0 24px rgba(0,245,255,0.08);
+}
+
+.send-btn {
+  position: absolute; right: 10px; bottom: 9px;
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple));
+  border: none; border-radius: 8px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+  box-shadow: 0 0 16px var(--glow-cyan);
+}
+
+.send-btn:hover {
+  transform: scale(1.08);
+  box-shadow: 0 0 24px var(--glow-cyan), 0 0 40px rgba(0,245,255,0.2);
+}
+
+.send-btn:active { transform: scale(0.94); }
+.send-btn svg { width: 15px; height: 15px; fill: #000; }
+
+.input-footer {
+  display: flex; align-items: center; justify-content: center;
+  gap: 6px; margin-top: 9px;
+  font-size: 11px; color: var(--muted);
+  font-family: 'Orbitron', sans-serif;
+  letter-spacing: 0.8px; opacity: 0.45;
+}
+
+/* ── CORNER DECORATIONS ── */
+.corner {
+  position: fixed; width: 60px; height: 60px;
+  pointer-events: none; z-index: 10;
+}
+.corner.tl { top: 70px; left: 0; }
+.corner.tr { top: 70px; right: 0; }
+.corner.bl { bottom: 80px; left: 0; }
+.corner.br { bottom: 80px; right: 0; }
+
+.corner svg { width: 100%; height: 100%; }
+
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+
+<!-- Corner decorations -->
+<div class="corner tl"><svg viewBox="0 0 60 60" fill="none"><path d="M0 40 L0 0 L40 0" stroke="rgba(0,245,255,0.25)" stroke-width="1.5"/><path d="M0 50 L0 0 L50 0" stroke="rgba(0,245,255,0.08)" stroke-width="1"/></svg></div>
+<div class="corner tr"><svg viewBox="0 0 60 60" fill="none"><path d="M60 40 L60 0 L20 0" stroke="rgba(255,0,255,0.25)" stroke-width="1.5"/><path d="M60 50 L60 0 L10 0" stroke="rgba(255,0,255,0.08)" stroke-width="1"/></svg></div>
+<div class="corner bl"><svg viewBox="0 0 60 60" fill="none"><path d="M0 20 L0 60 L40 60" stroke="rgba(0,245,255,0.25)" stroke-width="1.5"/></svg></div>
+<div class="corner br"><svg viewBox="0 0 60 60" fill="none"><path d="M60 20 L60 60 L20 60" stroke="rgba(255,0,255,0.25)" stroke-width="1.5"/></svg></div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">K</div>
+    <div>
+      <div class="logo-name">KAKO AI</div>
+      <div class="logo-tag">NEURAL INTERFACE v2.0</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="status-badge">
+      <div class="status-dot"></div>
+      ONLINE
+    </div>
+    <button class="new-chat-btn" onclick="newChat()">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      NEW CHAT
+    </button>
+  </div>
+</header>
+
+<div class="chat-container" id="chatContainer">
+  <div class="messages-wrapper" id="messages">
+    <div class="welcome" id="welcome">
+      <div class="welcome-orb">K</div>
+      <h1>KAKO AI</h1>
+      <p>Your intelligent neural companion. Ask me anything — I'm here to help you think, create, and explore the future.</p>
+      <div class="suggestions">
+        <div class="suggestion" onclick="useSuggestion(this)">
+          <strong>⚡ EXPLAIN</strong>
+          How does quantum computing work?
+        </div>
+        <div class="suggestion" onclick="useSuggestion(this)">
+          <strong>💡 BRAINSTORM</strong>
+          Give me 5 startup ideas for 2025
+        </div>
+        <div class="suggestion" onclick="useSuggestion(this)">
+          <strong>✍️ CREATE</strong>
+          Write a catchy bio for my LinkedIn
+        </div>
+        <div class="suggestion" onclick="useSuggestion(this)">
+          <strong>🔍 ANALYZE</strong>
+          Summarize the latest AI trends
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="input-area">
+  <div class="input-wrapper">
+    <textarea
+      class="input-box"
+      id="inputBox"
+      placeholder="Message Kako AI..."
+      rows="1"
+      onkeydown="handleKey(event)"
+      oninput="autoResize(this)"
+    ></textarea>
+    <button class="send-btn" onclick="sendMessage()">
+      <svg viewBox="0 0 24 24"><path d="M2 21L23 12 2 3v7l15 2-15 2z"/></svg>
+    </button>
+  </div>
+  <div class="input-footer">
+    ◈ KAKO AI CAN MAKE MISTAKES — VERIFY CRITICAL INFO ◈
+  </div>
+</div>
+
+<script>
+// ── NEON CANVAS BACKGROUND ──
+const canvas = document.getElementById('bgCanvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Grid lines
+const gridLines = [];
+for (let i = 0; i < 30; i++) {
+  gridLines.push({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight,
+    vx: (Math.random() - 0.5) * 0.3,
+    vy: (Math.random() - 0.5) * 0.3,
+    len: 40 + Math.random() * 120,
+    alpha: 0.05 + Math.random() * 0.12,
+    color: Math.random() > 0.5 ? '0,245,255' : '255,0,255',
+    angle: Math.random() * Math.PI * 2
+  });
+}
+
+// Particles
+const particles = [];
+for (let i = 0; i < 60; i++) {
+  particles.push({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight,
+    r: 0.5 + Math.random() * 1.5,
+    vx: (Math.random() - 0.5) * 0.4,
+    vy: (Math.random() - 0.5) * 0.4,
+    alpha: 0.3 + Math.random() * 0.6,
+    color: Math.random() > 0.6 ? '0,245,255' : Math.random() > 0.5 ? '255,0,255' : '0,255,159',
+    pulse: Math.random() * Math.PI * 2,
+    pulseSpeed: 0.02 + Math.random() * 0.03
+  });
+}
+
+// Horizontal scan lines (moving)
+let scanY = 0;
+let scanY2 = -300;
+
+function drawBg() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Base deep gradient
+  const grad = ctx.createRadialGradient(
+    canvas.width * 0.3, canvas.height * 0.3, 0,
+    canvas.width * 0.3, canvas.height * 0.3, canvas.width * 0.8
+  );
+  grad.addColorStop(0, 'rgba(0,30,40,0.6)');
+  grad.addColorStop(1, 'rgba(2,4,8,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const grad2 = ctx.createRadialGradient(
+    canvas.width * 0.8, canvas.height * 0.7, 0,
+    canvas.width * 0.8, canvas.height * 0.7, canvas.width * 0.7
+  );
+  grad2.addColorStop(0, 'rgba(40,0,50,0.5)');
+  grad2.addColorStop(1, 'rgba(2,4,8,0)');
+  ctx.fillStyle = grad2;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Grid perspective lines (horizontal)
+  const vanishY = canvas.height * 0.5;
+  const vanishX = canvas.width * 0.5;
+  for (let i = 0; i <= 20; i++) {
+    const x = (i / 20) * canvas.width;
+    ctx.beginPath();
+    ctx.moveTo(x, canvas.height);
+    ctx.lineTo(vanishX + (x - vanishX) * 0.1, vanishY + canvas.height * 0.25);
+    ctx.strokeStyle = `rgba(0,245,255,${0.02 + (i % 5 === 0 ? 0.04 : 0)})`;
+    ctx.lineWidth = i % 5 === 0 ? 0.8 : 0.4;
+    ctx.stroke();
+  }
+  // Grid horizontal lines
+  for (let j = 0; j <= 10; j++) {
+    const progress = j / 10;
+    const y = vanishY + canvas.height * 0.25 + progress * (canvas.height - vanishY - canvas.height * 0.25);
+    const spread = progress;
+    ctx.beginPath();
+    ctx.moveTo(vanishX - spread * canvas.width * 0.6, y);
+    ctx.lineTo(vanishX + spread * canvas.width * 0.6, y);
+    ctx.strokeStyle = `rgba(0,245,255,${0.015 + progress * 0.03})`;
+    ctx.lineWidth = 0.4;
+    ctx.stroke();
+  }
+
+  // Floating line segments
+  gridLines.forEach(l => {
+    l.x += l.vx; l.y += l.vy;
+    if (l.x < -200) l.x = canvas.width + 100;
+    if (l.x > canvas.width + 200) l.x = -100;
+    if (l.y < -200) l.y = canvas.height + 100;
+    if (l.y > canvas.height + 200) l.y = -100;
+
+    ctx.beginPath();
+    ctx.moveTo(l.x, l.y);
+    ctx.lineTo(l.x + Math.cos(l.angle) * l.len, l.y + Math.sin(l.angle) * l.len);
+    ctx.strokeStyle = `rgba(${l.color},${l.alpha})`;
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+  });
+
+  // Particles
+  particles.forEach(p => {
+    p.pulse += p.pulseSpeed;
+    p.x += p.vx; p.y += p.vy;
+    if (p.x < 0) p.x = canvas.width;
+    if (p.x > canvas.width) p.x = 0;
+    if (p.y < 0) p.y = canvas.height;
+    if (p.y > canvas.height) p.y = 0;
+
+    const a = p.alpha * (0.6 + 0.4 * Math.sin(p.pulse));
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${p.color},${a})`;
+    ctx.fill();
+
+    // Glow
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 6);
+    g.addColorStop(0, `rgba(${p.color},${a * 0.4})`);
+    g.addColorStop(1, `rgba(${p.color},0)`);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * 6, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+  });
+
+  // Moving scan lines
+  scanY += 0.8; if (scanY > canvas.height + 200) scanY = -200;
+  scanY2 += 0.4; if (scanY2 > canvas.height + 200) scanY2 = -200;
+
+  const scanGrad = ctx.createLinearGradient(0, scanY - 60, 0, scanY + 60);
+  scanGrad.addColorStop(0, 'rgba(0,245,255,0)');
+  scanGrad.addColorStop(0.5, 'rgba(0,245,255,0.03)');
+  scanGrad.addColorStop(1, 'rgba(0,245,255,0)');
+  ctx.fillStyle = scanGrad;
+  ctx.fillRect(0, scanY - 60, canvas.width, 120);
+
+  const scanGrad2 = ctx.createLinearGradient(0, scanY2 - 40, 0, scanY2 + 40);
+  scanGrad2.addColorStop(0, 'rgba(255,0,255,0)');
+  scanGrad2.addColorStop(0.5, 'rgba(255,0,255,0.02)');
+  scanGrad2.addColorStop(1, 'rgba(255,0,255,0)');
+  ctx.fillStyle = scanGrad2;
+  ctx.fillRect(0, scanY2 - 40, canvas.width, 80);
+
+  requestAnimationFrame(drawBg);
+}
+drawBg();
+
+// ── CHAT LOGIC ──
+const messagesEl = document.getElementById('messages');
+const chatContainer = document.getElementById('chatContainer');
+const inputBox = document.getElementById('inputBox');
+let conversationHistory = [];
+let isTyping = false;
+
+function getTime() {
+  return new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+}
+
+function removeWelcome() {
+  const w = document.getElementById('welcome');
+  if (w) w.remove();
+}
+
+function appendMessage(role, text) {
+  removeWelcome();
+  const isUser = role === 'user';
+  const div = document.createElement('div');
+  div.className = `message ${role}`;
+  div.innerHTML = `
+    <div class="avatar ${role}">${isUser ? 'YOU' : 'K'}</div>
+    <div class="bubble-wrap">
+      <div class="bubble ${role}">${text.replace(/\n/g,'<br>')}</div>
+      <span class="timestamp">${getTime()}</span>
+    </div>
+  `;
+  messagesEl.appendChild(div);
+  chatContainer.scrollTop = chatContainer.scrollHeight;
+}
+
+function showTyping() {
+  removeWelcome();
+  const div = document.createElement('div');
+  div.className = 'message ai';
+  div.id = 'typingIndicator';
+  div.innerHTML = `
+    <div class="avatar ai">K</div>
+    <div class="bubble-wrap">
+      <div class="typing-indicator">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+    </div>
+  `;
+  messagesEl.appendChild(div);
+  chatContainer.scrollTop = chatContainer.scrollHeight;
+}
+
+function hideTyping() {
+  const t = document.getElementById('typingIndicator');
+  if (t) t.remove();
+}
+
+async function sendMessage() {
+  const text = inputBox.value.trim();
+  if (!text || isTyping) return;
+  isTyping = true;
+  inputBox.value = '';
+  autoResize(inputBox);
+  appendMessage('user', text);
+  conversationHistory.push({ role:'user', content:text });
+  showTyping();
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: "You are Kako AI, a friendly, intelligent, and helpful AI assistant with a sleek futuristic personality. Be conversational, sharp, and helpful. You were built to help users with any topic — answering questions, brainstorming, writing, explaining concepts, coding, and more. Always respond as Kako AI.",
+        messages: conversationHistory
+      })
+    });
+    const data = await res.json();
+    hideTyping();
+    const reply = data.content?.map(b => b.text||'').join('') || "Neural link error — please retry.";
+    conversationHistory.push({ role:'assistant', content:reply });
+    appendMessage('ai', reply);
+  } catch(e) {
+    hideTyping();
+    appendMessage('ai', 'Connection lost. Please retry.');
+  }
+  isTyping = false;
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+}
+
+function useSuggestion(el) {
+  const text = el.querySelector('strong').nextSibling?.textContent?.trim() || el.textContent.trim();
+  inputBox.value = text;
+  autoResize(inputBox);
+  inputBox.focus();
+}
+
+function newChat() {
+  conversationHistory = [];
+  messagesEl.innerHTML = `
+    <div class="welcome" id="welcome">
+      <div class="welcome-orb">K</div>
+      <h1>KAKO AI</h1>
+      <p>Your intelligent neural companion. Ask me anything — I'm here to help you think, create, and explore the future.</p>
+      <div class="suggestions">
+        <div class="suggestion" onclick="useSuggestion(this)"><strong>⚡ EXPLAIN</strong>How does quantum computing work?</div>
+        <div class="suggestion" onclick="useSuggestion(this)"><strong>💡 BRAINSTORM</strong>Give me 5 startup ideas for 2025</div>
+        <div class="suggestion" onclick="useSuggestion(this)"><strong>✍️ CREATE</strong>Write a catchy bio for my LinkedIn</div>
+        <div class="suggestion" onclick="useSuggestion(this)"><strong>🔍 ANALYZE</strong>Summarize the latest AI trends</div>
+      </div>
+    </div>
+  `;
+}
+</script>
+</body>
+</html>
